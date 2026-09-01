@@ -1,4 +1,6 @@
 # YomiKata
+>> [!NOTE]
+> The main goal of this app is to support PDF reader, but I have built another more better PWA app here: https//bagustris.github.io/yomitan-pdf-viewer
 
 Native Japanese hover dictionary for Ubuntu using the Linux Accessibility (AT-SPI) framework.
 
