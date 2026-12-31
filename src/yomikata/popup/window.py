@@ -15,7 +15,7 @@ against the real desktop session, not assumed from documentation.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -116,6 +116,27 @@ def compute_popup_position(
     return x, y
 
 
+def find_monitor_geometry(
+    monitors: Sequence[tuple[int, int, int, int]], x: int, y: int
+) -> tuple[int, int, int, int]:
+    """Return the (x, y, width, height) of the monitor containing a point.
+
+    Args:
+        monitors: Geometry of each monitor, as (x, y, width, height).
+        x: X position of the point, in the same pixels as ``monitors``.
+        y: Y position of the point, in the same pixels as ``monitors``.
+
+    Returns:
+        The geometry of the monitor containing the point, or of the first
+        monitor if none does. A default size if there are no monitors.
+    """
+    for monitor in monitors:
+        left, top, width, height = monitor
+        if left <= x < left + width and top <= y < top + height:
+            return monitor
+    return monitors[0] if monitors else (0, 0, 1920, 1080)
+
+
 class PopupWindow:
     """A hover popup: always on top, never focused, follows the cursor."""
 
@@ -169,11 +190,22 @@ class PopupWindow:
 
         self._window.present()
         popup_width, popup_height = self._measure()
-        screen_width, screen_height = self._screen_size()
-        target_x, target_y = compute_popup_position(
-            x, y, popup_width, popup_height, screen_width, screen_height
+        # GDK sizes and monitor geometry are in application pixels, while the
+        # cursor position and _move_to use X11 device pixels.
+        scale = self._window.get_scale_factor()
+        cursor_x, cursor_y = x // scale, y // scale
+        monitor_x, monitor_y, monitor_width, monitor_height = find_monitor_geometry(
+            self._monitor_geometries(), cursor_x, cursor_y
         )
-        self._move_to(target_x, target_y)
+        target_x, target_y = compute_popup_position(
+            cursor_x - monitor_x,
+            cursor_y - monitor_y,
+            popup_width,
+            popup_height,
+            monitor_width,
+            monitor_height,
+        )
+        self._move_to((monitor_x + target_x) * scale, (monitor_y + target_y) * scale)
         self._fade_to(1.0)
 
     def hide(self) -> None:
@@ -213,13 +245,12 @@ class PopupWindow:
         logger.debug("Popup natural size unavailable; falling back to a default size")
         return 240, 120
 
-    def _screen_size(self) -> tuple[int, int]:
-        display = self._window.get_display()
-        monitors = display.get_monitors()
-        if monitors.get_n_items() == 0:
-            return 1920, 1080
-        geometry = monitors.get_item(0).get_geometry()
-        return geometry.width, geometry.height
+    def _monitor_geometries(self) -> list[tuple[int, int, int, int]]:
+        monitors = self._window.get_display().get_monitors()
+        geometries = [
+            monitors.get_item(index).get_geometry() for index in range(monitors.get_n_items())
+        ]
+        return [(rect.x, rect.y, rect.width, rect.height) for rect in geometries]
 
     def _move_to(self, x: int, y: int) -> None:
         if self._x11_window is None:

@@ -1,6 +1,6 @@
 """Tests for yomikata.popup.window.
 
-Only the pure positioning math is unit tested here. Everything else in
+Only the pure positioning logic is unit tested here. Everything else in
 this module (GTK window creation, X11 override-redirect setup, fade
 animation) is windowing-system glue that is best verified by actually
 running the popup on a live display, not by mocking GTK/Xlib internals.
@@ -8,7 +8,7 @@ running the popup on a live display, not by mocking GTK/Xlib internals.
 
 from __future__ import annotations
 
-from yomikata.popup.window import compute_popup_position
+from yomikata.popup.window import compute_popup_position, find_monitor_geometry
 
 
 def test_places_popup_below_and_right_of_cursor_by_default() -> None:
@@ -87,3 +87,17 @@ def test_never_places_popup_at_negative_coordinates() -> None:
 
     assert x >= 0
     assert y >= 0
+
+
+def test_finds_the_monitor_containing_the_point() -> None:
+    monitors = [(0, 0, 1920, 1080), (1920, 0, 2560, 1440)]
+
+    assert find_monitor_geometry(monitors, 100, 100) == monitors[0]
+    assert find_monitor_geometry(monitors, 1920, 1200) == monitors[1]
+
+
+def test_falls_back_when_no_monitor_contains_the_point() -> None:
+    monitors = [(0, 0, 1920, 1080)]
+
+    assert find_monitor_geometry(monitors, 5000, 5000) == monitors[0]
+    assert find_monitor_geometry([], 100, 100) == (0, 0, 1920, 1080)
