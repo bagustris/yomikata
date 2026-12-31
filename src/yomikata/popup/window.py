@@ -159,6 +159,10 @@ class PopupWindow:
             content: The data to render inside the popup.
         """
         self._window.set_child(self._content_renderer(content))
+        # GTK does not invalidate a hidden window's cached size when its
+        # child changes, so without this every popup after the first hide
+        # would keep the size of the first one.
+        self._window.queue_resize()
 
         if not self._window.get_realized():
             self._window.realize()
