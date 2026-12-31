@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from yomikata.util.config import (
     Settings,
     config_path,
@@ -68,6 +70,18 @@ def test_file_value_is_normalized_case_insensitively(tmp_path: Path) -> None:
 def test_load_settings_ignores_unreadable_json(tmp_path: Path) -> None:
     path = tmp_path / "config.json"
     path.write_text("not json")
+
+    settings = load_settings(path=path, environ={})
+
+    assert settings.hover_modifier == "ctrl"
+
+
+@pytest.mark.parametrize("content", [b"[]", b'"ctrl"', b"\xff\xfe{"])
+def test_load_settings_ignores_a_file_that_is_not_a_json_object(
+    tmp_path: Path, content: bytes
+) -> None:
+    path = tmp_path / "config.json"
+    path.write_bytes(content)
 
     settings = load_settings(path=path, environ={})
 
