@@ -120,8 +120,11 @@ def load_saved_settings(
 
     try:
         data = json.loads(resolved_path.read_text())
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError):
         logger.warning("Failed to read settings file at %s", resolved_path, exc_info=True)
+        return settings
+    if not isinstance(data, dict):
+        logger.warning("Ignoring settings file at %s: not a JSON object", resolved_path)
         return settings
 
     raw = data.get("hover_modifier")
